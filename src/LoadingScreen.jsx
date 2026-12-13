@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
-// The curtain shows once per visit, then fades away.
+// The curtain shows on every page load, then fades away.
 const SHOW_FOR_MS = 1800;
-const SEEN_KEY = 'bolaIntroSeen';
-
-const alreadySeen = () => {
-  try {
-    return Boolean(window.sessionStorage.getItem(SEEN_KEY));
-  } catch {
-    return false;
-  }
-};
 
 export default function LoadingScreen() {
   const prefersReducedMotion = useReducedMotion();
-  const [visible, setVisible] = useState(() => !alreadySeen());
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -25,16 +16,6 @@ export default function LoadingScreen() {
     );
     return () => clearTimeout(timer);
   }, [prefersReducedMotion, visible]);
-
-  // Remember the visit so the same person goes straight in next time.
-  useEffect(() => {
-    if (visible) return;
-    try {
-      window.sessionStorage.setItem(SEEN_KEY, '1');
-    } catch {
-      // Private mode can block this.
-    }
-  }, [visible]);
 
   // Stop the page from scrolling under the curtain.
   useEffect(() => {
