@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Phone,
@@ -105,6 +105,20 @@ export default function App() {
   const [selectedTime, setSelectedTime] = useState(null);
   const [openFaq, setOpenFaq] = useState(0);
   const [lookbookFilter, setLookbookFilter] = useState('All');
+  const [bookingActionsInView, setBookingActionsInView] = useState(false);
+  const bookingActionsRef = useRef(null);
+
+  // Hide the sticky bar while the booking card's own button is on screen.
+  useEffect(() => {
+    const node = bookingActionsRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => setBookingActionsInView(entry.isIntersecting),
+      { rootMargin: '0px 0px -15% 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const toggleAddOn = (id) => {
     setSelectedAddOns((prev) =>
@@ -112,10 +126,11 @@ export default function App() {
     );
   };
 
-  const addOnTotal = selectedAddOns.reduce((sum, id) => {
-    const found = ADD_ONS.find((a) => a.id === id);
-    return sum + (found ? found.price : 0);
-  }, 0);
+  const chosenAddOns = selectedAddOns
+    .map((id) => ADD_ONS.find((a) => a.id === id))
+    .filter(Boolean);
+
+  const addOnTotal = chosenAddOns.reduce((sum, addon) => sum + addon.price, 0);
 
   const estimatedTotal = selectedService.basePrice + addOnTotal;
 
@@ -128,10 +143,18 @@ export default function App() {
   const bookingWhen = selectedDate
     ? `${longDate(selectedDate)}${selectedTime ? ` at ${selectedTime}` : ''}`
     : 'a date of my choice';
+  // The add-on labels carry their price, e.g. "Wash & Blow-Dry (+$25)".
+  const addOnNames = chosenAddOns.map((addon) => addon.label.replace(/\s*\(\+\$\d+\)$/, ''));
   const smsText = encodeURIComponent(
-    `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}. Estimated total: $${estimatedTotal} CAD.`
+    [
+      `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}.`,
+      addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
+      `Estimated total: $${estimatedTotal} CAD.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
   );
-  const bookingHref = `${SALON_INFO.smsHref}?&body=${smsText}`;
+  const bookingHref = `${SALON_INFO.smsHref}?body=${smsText}`;
 
   const currentMonth = startOfMonth(today());
   const lastMonth = addMonths(currentMonth, BOOKING_MONTHS_AHEAD);
@@ -563,20 +586,34 @@ export default function App() {
 
             <div className="grid grid-cols-2 gap-4 my-6 py-4 border-y border-white/15">
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-white/70">
-                  Estimated Total
+                <p className="text-[10px] leading-tight uppercase tracking-wider text-white/70">
+                  Est. Total
                 </p>
-                <p className="text-2xl font-semibold mt-1 text-[#e5be75]">
-                  ${estimatedTotal} CAD
+                <p className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap">
+                  ${estimatedTotal}{' '}
+                  <span className="align-top text-[10px] sm:text-xs">CAD</span>
                 </p>
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-white/70">
+                <p className="text-[10px] leading-tight uppercase tracking-wider text-white/70">
                   Chair Time
                 </p>
-                <p className="text-2xl font-semibold mt-1">{selectedService.time}</p>
+                <p className="text-xl sm:text-2xl font-semibold mt-1">{selectedService.time}</p>
               </div>
             </div>
+
+            <ul className="mb-6 -mt-2 space-y-1 text-[11px] leading-snug text-white/65">
+              <li className="flex justify-between gap-3">
+                <span>{selectedService.name}</span>
+                <span className="shrink-0">${selectedService.basePrice}</span>
+              </li>
+              {chosenAddOns.map((addon) => (
+                <li key={addon.id} className="flex justify-between gap-3">
+                  <span>{addon.label.replace(/\s*\(\+\$\d+\)$/, '')}</span>
+                  <span className="shrink-0">+${addon.price}</span>
+                </li>
+              ))}
+            </ul>
 
             <a
               href="#booking"
@@ -675,19 +712,29 @@ export default function App() {
             })}
           </div>
 
+          <p className="mt-4 text-[11px] leading-snug text-[#61554e]">
+            Grey days are in the past or the salon is closed.
+          </p>
+
           <div className="mt-8 pt-6 border-t border-[#e8dfd1]">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-2">
               {selectedDate ? `Pick a time for ${shortDate(selectedDate)}` : 'Pick a time'}
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-[#61554e] mb-4">
+              {selectedService.name} • estimated total ${estimatedTotal} CAD
+            </p>
+            <div
+              ref={bookingActionsRef}
+              className="flex flex-col sm:flex-row items-center justify-between gap-4"
+            >
+              <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                 {TIMES.map((time) => (
                   <button
                     key={time}
                     type="button"
                     onClick={() => setSelectedTime(time)}
                     aria-pressed={selectedTime === time}
-                    className={`px-4 py-2 rounded-full text-xs font-medium border cursor-pointer ${
+                    className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border cursor-pointer sm:w-auto sm:px-5 sm:text-xs ${
                       selectedTime === time
                         ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
                         : 'border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
@@ -846,11 +893,18 @@ export default function App() {
       </footer>
 
       {/* Sticky booking bar */}
-      <div className="safe-area-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3">
+      <div
+        className={`safe-area-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 transition-all duration-300 ${
+          bookingActionsInView ? 'translate-y-6 opacity-0' : 'translate-y-0 opacity-100'
+        }`}
+        aria-hidden={bookingActionsInView || undefined}
+      >
         <div
           role="region"
           aria-label="Quick booking"
-          className="pointer-events-auto mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-[28px] border border-[#d4a24c]/60 bg-[#1a1412] px-4 py-3 shadow-[0_14px_40px_rgba(26,20,18,0.4)] sm:rounded-full sm:px-6 sm:py-3.5"
+          className={`mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-[28px] border border-[#d4a24c]/60 bg-[#1a1412] px-4 py-3 shadow-[0_14px_40px_rgba(26,20,18,0.4)] sm:rounded-full sm:px-6 sm:py-3.5 ${
+            bookingActionsInView ? 'pointer-events-none' : 'pointer-events-auto'
+          }`}
         >
           <div className="min-w-0">
             <p className="font-display text-base font-semibold leading-tight text-[#faf7f2] sm:text-xl">
