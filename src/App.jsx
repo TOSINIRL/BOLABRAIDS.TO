@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
+import LoadingScreen from './LoadingScreen';
 import {
   Phone,
   MapPin,
@@ -61,7 +62,17 @@ const MONTH_SHORT = [
   'Nov',
   'Dec',
 ];
-const TIMES = ['10:00 AM', '1:00 PM', '4:00 PM'];
+// Chair start times. Each slot is spaced 1 hour 30 minutes apart.
+const TIMES = [
+  '9:00 AM',
+  '10:30 AM',
+  '12:00 PM',
+  '1:30 PM',
+  '3:00 PM',
+  '4:30 PM',
+  '6:00 PM',
+  '7:30 PM',
+];
 
 // How many months ahead a client can book.
 const BOOKING_MONTHS_AHEAD = 6;
@@ -97,6 +108,33 @@ const longDate = (date) =>
   `${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 const shortDate = (date) => `${MONTH_SHORT[date.getMonth()]} ${date.getDate()}`;
 
+// The price rolls to its new value when a service or add-on changes.
+function AnimatedAmount({ value }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+
+  useEffect(() => {
+    const start = from.current;
+    if (start === value) return undefined;
+    const began = performance.now();
+    let frame;
+    const step = (now) => {
+      const t = Math.min(1, (now - began) / 420);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(Math.round(start + (value - start) * eased));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      from.current = value;
+    };
+  }, [value]);
+
+  return <>{shown}</>;
+}
+
 export default function App() {
   const [selectedService, setSelectedService] = useState(SERVICES[0]);
   const [selectedAddOns, setSelectedAddOns] = useState([]);
@@ -107,6 +145,12 @@ export default function App() {
   const [lookbookFilter, setLookbookFilter] = useState('All');
   const [bookingActionsInView, setBookingActionsInView] = useState(false);
   const bookingActionsRef = useRef(null);
+  const { scrollYProgress } = useScroll();
+  const scrollBar = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 30,
+    restDelta: 0.001,
+  });
 
   // Hide the sticky bar while the booking card's own button is on screen.
   useEffect(() => {
@@ -180,6 +224,15 @@ export default function App() {
 
   return (
     <div className="safe-area-page min-h-screen bg-[#faf7f2] text-[#1a1412]">
+      <LoadingScreen />
+
+      {/* Gold line that fills as the page scrolls */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: scrollBar }}
+        className="fixed inset-x-0 top-0 z-[70] h-[2px] origin-left bg-gradient-to-r from-[#9e7022] via-[#e5be75] to-[#d4a24c]"
+      />
+
       {/* Top Navbar */}
       <header className="safe-area-top sticky top-0 z-40 bg-[#1a1412] text-[#faf7f2] border-b border-[#d4a24c]/25 shadow-md">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
@@ -229,6 +282,13 @@ export default function App() {
           animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.28, 0.16] }}
           transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
           className="pointer-events-none absolute -right-24 -top-24 w-[480px] h-[480px] rounded-full bg-[#d4a24c]/20 blur-[110px]"
+        />
+        <div className="african-weave pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
+        <motion.div
+          aria-hidden="true"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 60, repeat: Infinity, ease: 'linear' }}
+          className="pointer-events-none absolute -right-8 top-24 hidden h-32 w-32 border border-[#d4a24c]/25 md:block"
         />
 
         <div className="max-w-6xl mx-auto px-5 py-20 w-full relative z-10">
@@ -322,6 +382,8 @@ export default function App() {
         </motion.div>
       </div>
 
+      <div className="kente-band h-1.5 opacity-80" aria-hidden="true" />
+
       {/* Our Services */}
       <section id="services" className="max-w-6xl mx-auto px-5 py-20">
         <motion.div
@@ -351,7 +413,8 @@ export default function App() {
               whileInView="visible"
               viewport={{ once: true, margin: '-40px' }}
               custom={idx * 0.5}
-              whileHover={{ y: -5 }}
+              whileHover={{ y: -6, scale: 1.01 }}
+              transition={{ type: 'spring', stiffness: 240, damping: 22 }}
               className="bg-white rounded-xl border border-[#e8dfd1] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
             >
               <div
@@ -590,7 +653,7 @@ export default function App() {
                   Est. Total
                 </p>
                 <p className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap">
-                  ${estimatedTotal}{' '}
+                  $<AnimatedAmount value={estimatedTotal} />{' '}
                   <span className="align-top text-[10px] sm:text-xs">CAD</span>
                 </p>
               </div>
@@ -675,7 +738,15 @@ export default function App() {
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={monthKey(viewMonth)}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="grid grid-cols-7 gap-2 text-center"
+            >
             {Array.from(
               { length: new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay() },
               (_, i) => (
@@ -710,7 +781,8 @@ export default function App() {
                 </button>
               );
             })}
-          </div>
+            </motion.div>
+          </AnimatePresence>
 
           <p className="mt-4 text-[11px] leading-snug text-[#61554e]">
             Grey days are in the past or the salon is closed.
@@ -728,12 +800,16 @@ export default function App() {
               className="flex flex-col sm:flex-row items-center justify-between gap-4"
             >
               <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                {TIMES.map((time) => (
-                  <button
+                {TIMES.map((time, i) => (
+                  <motion.button
                     key={time}
                     type="button"
                     onClick={() => setSelectedTime(time)}
                     aria-pressed={selectedTime === time}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: i * 0.03 }}
+                    whileTap={{ scale: 0.95 }}
                     className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border cursor-pointer sm:w-auto sm:px-5 sm:text-xs ${
                       selectedTime === time
                         ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
@@ -741,7 +817,7 @@ export default function App() {
                     }`}
                   >
                     {time}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
 

@@ -38,6 +38,69 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* Gold text that moves, used on the opening screen. */
+.gold-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    #9e7022 0%,
+    #e5be75 22%,
+    #fff6e3 38%,
+    #e5be75 54%,
+    #9e7022 78%,
+    #e5be75 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gold-shimmer 3.4s linear infinite;
+}
+
+@keyframes gold-shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 220% 50%;
+  }
+}
+
+/* Kente-style stripe, a thin band of gold, green and red. */
+.kente-band {
+  background-image: repeating-linear-gradient(
+    90deg,
+    #d4a24c 0 16px,
+    #140f0d 16px 22px,
+    #2f7d4f 22px 38px,
+    #b33a2b 38px 46px,
+    #140f0d 46px 52px
+  );
+}
+
+/* Faint woven crosshatch pattern for the hero. */
+.african-weave {
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(212, 162, 76, 0.14) 0 1.5px,
+      transparent 1.5px 26px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(212, 162, 76, 0.1) 0 1.5px,
+      transparent 1.5px 26px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-shimmer {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }
