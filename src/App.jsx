@@ -861,8 +861,8 @@ export default function App() {
               className="truncate text-[10px] leading-tight text-[#faf7f2]/70 sm:text-xs"
             >
               {bookingReady
-                ? `${selectedService.name} • ${shortDate(selectedDate)} • ${selectedTime}`
-                : 'Fill in your details & style to unlock'}
+                ? `${shortDate(selectedDate)} • ${selectedTime}`
+                : 'Pick a date & time'}
             </p>
           </div>
 
@@ -872,7 +872,11 @@ export default function App() {
               className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#d4a24c] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1a1412] transition-colors hover:bg-[#e5be75] sm:px-5 sm:text-xs"
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              Text to Book {shortDate(selectedDate)}
+              Text to Book
+              <span className="hidden min-[360px]:inline">
+                {' '}
+                {shortDate(selectedDate)}
+              </span>
             </a>
           ) : (
             <button
@@ -882,7 +886,7 @@ export default function App() {
               }
               className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#faf7f2]/20 bg-[#faf7f2]/10 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#faf7f2]/60 sm:px-5 sm:text-xs"
             >
-              Complete Form Above
+              Complete Form
             </button>
           )}
         </div>
