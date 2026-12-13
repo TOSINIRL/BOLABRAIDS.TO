@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
-import LoadingScreen from './LoadingScreen';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Phone,
   MapPin,
@@ -13,9 +12,6 @@ import {
   Scissors,
   MessageSquare,
   Sparkles,
-  Copy,
-  CalendarPlus,
-  Download,
 } from 'lucide-react';
 import {
   SALON_INFO,
@@ -26,7 +22,7 @@ import {
   FAQS,
   LOOKBOOK_CATEGORIES,
   LOOKBOOK_ITEMS,
-} from './data/salonData';
+} from "./data/salonData";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 22 },
@@ -38,44 +34,34 @@ const fadeUp = {
 };
 
 const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 const MONTH_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
-// Chair start times. Each slot is spaced 1 hour 30 minutes apart.
-const TIMES = [
-  '9:00 AM',
-  '10:30 AM',
-  '12:00 PM',
-  '1:30 PM',
-  '3:00 PM',
-  '4:30 PM',
-  '6:00 PM',
-  '7:30 PM',
-];
+const TIMES = ['10:00 AM', '1:00 PM', '4:00 PM'];
 
 // How many months ahead a client can book.
 const BOOKING_MONTHS_AHEAD = 6;
@@ -83,11 +69,11 @@ const BOOKING_MONTHS_AHEAD = 6;
 // Closed days for a given month, keyed as "YYYY-MM".
 // The salon closes on Ontario holidays. Add a month here to close more days.
 const CLOSED_DAYS = {
-  '2026-12': [1, 2, 3, 4, 5, 24, 25, 26],
-  '2027-01': [1], // New Year's Day
-  '2027-02': [15], // Family Day
-  '2027-03': [26], // Good Friday
-  '2027-05': [24], // Victoria Day
+  "2026-12": [1, 2, 3, 4, 5, 24, 25, 26],
+  "2027-01": [1], // New Year's Day
+  "2027-02": [15], // Family Day
+  "2027-03": [26], // Good Friday
+  "2027-05": [24], // Victoria Day
 };
 
 const today = () => {
@@ -100,7 +86,7 @@ const addMonths = (date, count) =>
 const daysInMonth = (date) =>
   new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 const monthKey = (date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 const isClosed = (date) =>
   (CLOSED_DAYS[monthKey(date)] || []).includes(date.getDate());
 const sameDay = (a, b) =>
@@ -253,7 +239,7 @@ export default function App() {
     );
   });
   const [openFaq, setOpenFaq] = useState(0);
-  const [lookbookFilter, setLookbookFilter] = useState('All');
+  const [lookbookFilter, setLookbookFilter] = useState("All");
   const [bookingActionsInView, setBookingActionsInView] = useState(false);
   const bookingActionsRef = useRef(null);
   const { scrollYProgress } = useScroll();
@@ -266,10 +252,10 @@ export default function App() {
   // Hide the sticky bar while the booking card's own button is on screen.
   useEffect(() => {
     const node = bookingActionsRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!node || typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver(
       ([entry]) => setBookingActionsInView(entry.isIntersecting),
-      { rootMargin: '0px 0px -15% 0px' }
+      { rootMargin: "0px 0px -15% 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -277,7 +263,7 @@ export default function App() {
 
   const toggleAddOn = (id) => {
     setSelectedAddOns((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
@@ -302,7 +288,7 @@ export default function App() {
   const anyTimeClosed = TIMES.some((time) => !timeOpen(time));
 
   const filteredLookbook =
-    lookbookFilter === 'All'
+    lookbookFilter === "All"
       ? LOOKBOOK_ITEMS
       : LOOKBOOK_ITEMS.filter((item) => item.category === lookbookFilter);
 
@@ -313,133 +299,20 @@ export default function App() {
 
   const bookingReady = Boolean(selectedDate && selectedTime && detailsReady);
   const bookingWhen = selectedDate
-    ? `${longDate(selectedDate)}${selectedTime ? ` at ${selectedTime}` : ''}`
-    : 'a date of my choice';
+    ? `${longDate(selectedDate)}${selectedTime ? ` at ${selectedTime}` : ""}`
+    : "a date of my choice";
   // The add-on labels carry their price, e.g. "Wash & Blow-Dry (+$25)".
   const addOnNames = chosenAddOns.map((addon) => addon.label.replace(/\s*\(\+\$\d+\)$/, ''));
-  const smsMessage = [
-    `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}.`,
-    addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
-    `Estimated total: $${estimatedTotal} CAD.`,
-    detailsReady ? `My name is ${clientName.trim()}, my number is ${clientPhone.trim()}.` : '',
-    clientNote.trim() ? `Note: ${clientNote.trim()}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const bookingHref = `${SALON_INFO.smsHref}?body=${encodeURIComponent(smsMessage)}`;
-
-  // The client can put the appointment in their own calendar.
-  const startMs =
-    selectedDate && selectedTime
-      ? (() => {
-          const minutes = timeToMinutes(selectedTime);
-          return torontoToUtc(
-            selectedDate.getFullYear(),
-            selectedDate.getMonth(),
-            selectedDate.getDate(),
-            Math.floor(minutes / 60),
-            minutes % 60
-          );
-        })()
-      : null;
-  const endMs = startMs === null ? null : startMs + chairMinutes * 60000;
-  const eventTitle = `BOLA Braiding: ${selectedService.name}`;
-  const eventDetails = [
-    `Estimated total $${estimatedTotal} CAD.`,
-    addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
-    `Call or text ${SALON_INFO.phone} to change this time.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const googleCalendarHref =
-    startMs === null
-      ? ''
-      : `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
-          eventTitle
-        )}&dates=${icsStamp(startMs)}/${icsStamp(endMs)}&details=${encodeURIComponent(
-          eventDetails
-        )}&location=${encodeURIComponent(SALON_INFO.fullAddress)}`;
-
-  const saveCalendar = () => {
-    if (startMs === null) return;
-    const lines = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//BOLA Braiding//Booking//EN',
-      'BEGIN:VEVENT',
-      `UID:${startMs}-bola@bolabraids.to`,
-      `DTSTAMP:${icsStamp(Date.now())}`,
-      `DTSTART:${icsStamp(startMs)}`,
-      `DTEND:${icsStamp(endMs)}`,
-      `SUMMARY:${eventTitle}`,
-      `LOCATION:${SALON_INFO.fullAddress}`,
-      `DESCRIPTION:${eventDetails.replace(/\\n/g, ' ')}`,
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ];
-    try {
-      const blob = new Blob([lines.join('\r\n')], {
-        type: 'text/calendar;charset=utf-8',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'bola-braiding.ics';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch {
-      // Some browsers block the download. The Google link still works.
-    }
-  };
-
-  // Remember the client details on this device only.
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        'bolaClient',
-        JSON.stringify({ name: clientName, phone: clientPhone })
-      );
-    } catch {
-      // Private mode can block this.
-    }
-  }, [clientName, clientPhone]);
-
-  // Desktop visitors copy the message and send it to the salon themselves.
-  const copyMessage = async () => {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('No clipboard');
-      await navigator.clipboard.writeText(smsMessage);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      window.prompt(`Copy this message and text it to ${SALON_INFO.phone}`, smsMessage);
-    }
-  };
-
-  // Drop a chosen time when a new style or add-on no longer fits the day.
-  useEffect(() => {
-    if (selectedTime && !timeOpen(selectedTime)) setSelectedTime(null);
-  }, [selectedService, selectedAddOns, selectedDate]);
-
-  // Keep the web address in step with the choices.
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams();
-      params.set('style', selectedService.id);
-      if (selectedAddOns.length) params.set('addons', selectedAddOns.join(','));
-      if (selectedDate) params.set('date', isoDate(selectedDate));
-      if (selectedTime) params.set('time', selectedTime);
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}?${params.toString()}${window.location.hash}`
-      );
-    } catch {
-      // Old browsers can skip this.
-    }
-  }, [selectedService, selectedAddOns, selectedDate, selectedTime]);
+  const smsText = encodeURIComponent(
+    [
+      `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}.`,
+      addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
+      `Estimated total: $${estimatedTotal} CAD.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+  const bookingHref = `${SALON_INFO.smsHref}?body=${smsText}`;
 
   const currentMonth = startOfMonth(today());
   const lastMonth = addMonths(currentMonth, BOOKING_MONTHS_AHEAD);
@@ -460,7 +333,9 @@ export default function App() {
 
   const handleSelectService = (service) => {
     setSelectedService(service);
-    document.getElementById('estimator')?.scrollIntoView({ behavior: 'smooth' });
+    document
+      .getElementById("estimator")
+      ?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
@@ -495,19 +370,34 @@ export default function App() {
             <a href="#home" className="hover:text-[#d4a24c] transition-colors">
               Home
             </a>
-            <a href="#services" className="hover:text-[#d4a24c] transition-colors">
+            <a
+              href="#services"
+              className="hover:text-[#d4a24c] transition-colors"
+            >
               Services
             </a>
-            <a href="#pricing" className="hover:text-[#d4a24c] transition-colors">
+            <a
+              href="#pricing"
+              className="hover:text-[#d4a24c] transition-colors"
+            >
               Pricing
             </a>
-            <a href="#specials" className="hover:text-[#d4a24c] transition-colors">
+            <a
+              href="#specials"
+              className="hover:text-[#d4a24c] transition-colors"
+            >
               Specials
             </a>
-            <a href="#booking" className="hover:text-[#d4a24c] transition-colors">
+            <a
+              href="#booking"
+              className="hover:text-[#d4a24c] transition-colors"
+            >
               Booking
             </a>
-            <a href="#contact" className="hover:text-[#d4a24c] transition-colors">
+            <a
+              href="#contact"
+              className="hover:text-[#d4a24c] transition-colors"
+            >
               Contact
             </a>
           </nav>
@@ -521,7 +411,7 @@ export default function App() {
       >
         <motion.div
           animate={{ scale: [1, 1.08, 1], opacity: [0.16, 0.28, 0.16] }}
-          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
           className="pointer-events-none absolute -right-24 -top-24 w-[480px] h-[480px] rounded-full bg-[#d4a24c]/20 blur-[110px]"
         />
         <div className="african-weave pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
@@ -592,7 +482,9 @@ export default function App() {
 
           <div className="mt-14 pt-6 border-t border-white/15 flex flex-wrap justify-between items-center text-xs text-[#faf7f2]/75 gap-4">
             <span>{SALON_INFO.fullAddress}</span>
-            <span>Women&apos;s &amp; Men&apos;s Hairstyles • Walk-ins Welcome!</span>
+            <span>
+              Women&apos;s &amp; Men&apos;s Hairstyles • Walk-ins Welcome!
+            </span>
           </div>
         </div>
       </section>
@@ -600,13 +492,12 @@ export default function App() {
       {/* Marquee Strip */}
       <div className="bg-[#f2ebe0] border-y border-[#e3d7c3] py-3 overflow-hidden">
         <motion.div
-          animate={{ x: ['0%', '-50%'] }}
-          transition={{ duration: 26, repeat: Infinity, ease: 'linear' }}
-          className="flex whitespace-nowrap gap-10 text-xs font-medium tracking-[0.2em] uppercase text-[#7a581c]"
+          animate={{ x: ["0%", "-50%"] }}
+          transition={{ duration: 26, repeat: Infinity, ease: "linear" }}
+          className="flex w-max whitespace-nowrap text-xs font-medium tracking-[0.2em] uppercase text-[#7a581c]"
         >
           {[...Array(2)].map((_, idx) => (
-            <div key={idx} className="flex items-center gap-10">
-              <span>$50 Silk Press in Toronto</span>
+            <div key={idx} className="flex shrink-0 items-center gap-10 pr-10">
               <span>•</span>
               <span>Walk-ins Welcome</span>
               <span>•</span>
@@ -641,7 +532,8 @@ export default function App() {
             Braids, Sew-Ins &amp; Locs
           </h2>
           <p className="text-sm text-[#61554e] mt-2">
-            Protective styles crafted with precision parting at 396 College St, Unit 10.
+            Protective styles crafted with precision parting at 396 College St,
+            Unit 10.
           </p>
         </motion.div>
 
@@ -652,7 +544,7 @@ export default function App() {
               variants={fadeUp}
               initial="hidden"
               whileInView="visible"
-              viewport={{ once: true, margin: '-40px' }}
+              viewport={{ once: true, margin: "-40px" }}
               custom={idx * 0.5}
               whileHover={{ y: -6 }}
               className="bg-white rounded-xl border border-[#e8dfd1] overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col"
@@ -691,7 +583,9 @@ export default function App() {
       {/* Price List */}
       <section id="pricing" className="max-w-6xl mx-auto px-5 py-12">
         <div className="text-center mb-10">
-          <h2 className="text-4xl sm:text-5xl font-semibold">Salon Price List</h2>
+          <h2 className="text-4xl sm:text-5xl font-semibold">
+            Salon Price List
+          </h2>
           <p className="text-sm text-[#61554e] mt-2">
             Transparent pricing for Women&apos;s &amp; Men&apos;s Hairstyles
           </p>
@@ -714,7 +608,9 @@ export default function App() {
                       className="flex items-center justify-between text-sm border-b border-dashed border-[#e3d7c3] pb-2 last:border-none"
                     >
                       <span className="text-[#4a3f39]">{item.name}</span>
-                      <span className="font-semibold text-[#9e7022]">{item.price}</span>
+                      <span className="font-semibold text-[#9e7022]">
+                        {item.price}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -730,7 +626,9 @@ export default function App() {
           <p className="text-[11px] uppercase tracking-[0.22em] text-[#9e7022] font-semibold">
             Latest From {SALON_INFO.handle}
           </p>
-          <h2 className="text-4xl font-semibold mt-1">Specials &amp; Salon News</h2>
+          <h2 className="text-4xl font-semibold mt-1">
+            Specials &amp; Salon News
+          </h2>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6">
@@ -741,10 +639,12 @@ export default function App() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1a1412] text-[#e5be75] text-[10px] font-semibold tracking-widest uppercase">
               <Sparkles className="w-3 h-3" /> Toronto Deal
             </span>
-            <h3 className="text-2xl font-semibold mt-4">$50 Silk Press in Toronto</h3>
+            <h3 className="text-2xl font-semibold mt-4">
+              $50 Silk Press in Toronto
+            </h3>
             <p className="text-xs text-[#61554e] mt-2 leading-relaxed">
-              Silky, bouncy, heat-protected press in downtown Toronto. Walk-ins welcome or
-              text {SALON_INFO.phone} to book.
+              Silky, bouncy, heat-protected press in downtown Toronto. Walk-ins
+              welcome or text {SALON_INFO.phone} to book.
             </p>
           </motion.div>
 
@@ -759,8 +659,8 @@ export default function App() {
               Your Favourite Styles, Holiday Prices
             </h3>
             <p className="text-xs text-[#61554e] mt-2 leading-relaxed">
-              Check our holiday specials on Boho Braids, Stitch Cornrows, and Sew-Ins.
-              Book early to lock in your chair!
+              Check our holiday specials on Boho Braids, Stitch Cornrows, and
+              Sew-Ins. Book early to lock in your chair!
             </p>
           </motion.div>
 
@@ -775,8 +675,9 @@ export default function App() {
               Hairstylists Wanted
             </h3>
             <p className="text-xs text-[#faf7f2]/80 mt-2 leading-relaxed">
-              Join our downtown Toronto salon at 396 College St Unit 10. Text or WhatsApp
-              your experience, availability &amp; work photos to {SALON_INFO.phone}.
+              Join our downtown Toronto salon at 396 College St Unit 10. Text or
+              WhatsApp your experience, availability &amp; work photos to{" "}
+              {SALON_INFO.phone}.
             </p>
           </motion.div>
         </div>
@@ -788,7 +689,9 @@ export default function App() {
           <p className="text-[11px] uppercase tracking-[0.22em] text-[#9e7022] font-semibold">
             Find Your Exact Tier
           </p>
-          <h2 className="text-4xl font-semibold mt-1">Braid &amp; Loc Length Guide</h2>
+          <h2 className="text-4xl font-semibold mt-1">
+            Braid &amp; Loc Length Guide
+          </h2>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6">
@@ -805,7 +708,9 @@ export default function App() {
                 {tier.badge}
               </span>
               <h3 className="text-2xl font-semibold mt-3">{tier.title}</h3>
-              <p className="text-xs font-medium text-[#9e7022] mt-1">{tier.subtitle}</p>
+              <p className="text-xs font-medium text-[#9e7022] mt-1">
+                {tier.subtitle}
+              </p>
               <p className="text-xs text-[#61554e] mt-3 leading-relaxed">
                 {tier.description}
               </p>
@@ -821,7 +726,8 @@ export default function App() {
             Style &amp; Time Estimator
           </h2>
           <p className="text-sm text-[#61554e] mt-2">
-            Pick your style and optional add-ons to preview your estimated total and chair time.
+            Pick your style and optional add-ons to preview your estimated total
+            and chair time.
           </p>
         </div>
 
@@ -840,8 +746,8 @@ export default function App() {
                       onClick={() => setSelectedService(service)}
                       className={`px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#1a1412] text-[#e5be75] shadow-md'
-                          : 'bg-[#faf7f2] text-[#4a3f39] hover:bg-[#efe6d8]'
+                          ? "bg-[#1a1412] text-[#e5be75] shadow-md"
+                          : "bg-[#faf7f2] text-[#4a3f39] hover:bg-[#efe6d8]"
                       }`}
                     >
                       {service.name}
@@ -864,8 +770,8 @@ export default function App() {
                       onClick={() => toggleAddOn(addon.id)}
                       className={`px-4 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
                         active
-                          ? 'border-[#9e7022] bg-[#9e7022]/10 text-[#7a581c]'
-                          : 'border-[#e3d7c3] text-[#61554e] hover:border-[#9e7022]/50'
+                          ? "border-[#9e7022] bg-[#9e7022]/10 text-[#7a581c]"
+                          : "border-[#e3d7c3] text-[#61554e] hover:border-[#9e7022]/50"
                       }`}
                     >
                       {active && <Check className="w-3.5 h-3.5" />}
@@ -885,18 +791,17 @@ export default function App() {
             <p className="text-[10px] uppercase tracking-[0.22em] text-[#d4a24c]">
               Your Estimate
             </p>
-            <h3 className="text-3xl font-semibold mt-1">{selectedService.name}</h3>
+            <h3 className="text-3xl font-semibold mt-1">
+              {selectedService.name}
+            </h3>
 
             <div className="grid grid-cols-2 gap-4 my-6 py-4 border-y border-white/15">
               <div>
                 <p className="text-[10px] leading-tight uppercase tracking-wider text-white/70">
                   Est. Total
                 </p>
-                <p
-                  aria-live="polite"
-                  className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap"
-                >
-                  $<AnimatedAmount value={estimatedTotal} />{' '}
+                <p className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap">
+                  ${estimatedTotal}{' '}
                   <span className="align-top text-[10px] sm:text-xs">CAD</span>
                 </p>
               </div>
@@ -905,11 +810,6 @@ export default function App() {
                   Chair Time
                 </p>
                 <p className="text-xl sm:text-2xl font-semibold mt-1">{selectedService.time}</p>
-                {addOnMinutes > 0 && (
-                  <p className="mt-1 text-[10px] leading-tight text-[#e5be75]/80">
-                    + {addOnMinutes} min for add-ons
-                  </p>
-                )}
               </div>
             </div>
 
@@ -920,7 +820,7 @@ export default function App() {
               </li>
               {chosenAddOns.map((addon) => (
                 <li key={addon.id} className="flex justify-between gap-3">
-                  <span>{addon.label.replace(/\s*\(\+\$\d+\)$/, '')}</span>
+                  <span>{addon.label.replace(/\s*\(\+\$\d+\)$/, "")}</span>
                   <span className="shrink-0">+${addon.price}</span>
                 </li>
               ))}
@@ -940,10 +840,9 @@ export default function App() {
       <section id="booking" className="max-w-4xl mx-auto px-5 py-16">
         <div className="text-center mb-10">
           <h2 className="text-4xl sm:text-5xl font-semibold">Book Your Chair</h2>
-                      <p className="text-sm text-[#61554e] mt-2">
-              Walk-ins welcome. Pick a date and time, add your name and phone, then send the
-              text. We reply to confirm your time.
-            </p>
+          <p className="text-sm text-[#61554e] mt-2">
+            Walk-ins welcome, or pick a date below to text {SALON_INFO.phone}
+          </p>
         </div>
 
         <div className="bg-white rounded-3xl border border-[#e8dfd1] p-6 sm:p-10 shadow-sm">
@@ -955,8 +854,8 @@ export default function App() {
               aria-label="Previous month"
               className={`p-2 rounded-full text-[#7a581c] transition-colors ${
                 canGoBack
-                  ? 'hover:bg-[#faf7f2] cursor-pointer'
-                  : 'opacity-30 cursor-not-allowed'
+                  ? "hover:bg-[#faf7f2] cursor-pointer"
+                  : "opacity-30 cursor-not-allowed"
               }`}
             >
               <ChevronLeft className="w-4 h-4" />
@@ -971,8 +870,8 @@ export default function App() {
               aria-label="Next month"
               className={`p-2 rounded-full text-[#7a581c] transition-colors ${
                 canGoForward
-                  ? 'hover:bg-[#faf7f2] cursor-pointer'
-                  : 'opacity-30 cursor-not-allowed'
+                  ? "hover:bg-[#faf7f2] cursor-pointer"
+                  : "opacity-30 cursor-not-allowed"
               }`}
             >
               <ChevronRight className="w-4 h-4" />
@@ -980,7 +879,7 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-7 gap-2 text-center text-xs text-[#61554e] mb-3">
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
               <span key={i} className="font-semibold">
                 {d}
               </span>
@@ -997,19 +896,30 @@ export default function App() {
               className="grid grid-cols-7 gap-2 text-center"
             >
             {Array.from(
-              { length: new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay() },
+              {
+                length: new Date(
+                  viewMonth.getFullYear(),
+                  viewMonth.getMonth(),
+                  1,
+                ).getDay(),
+              },
               (_, i) => (
                 <span key={`blank-${i}`} />
-              )
+              ),
             )}
-            {Array.from({ length: daysInMonth(viewMonth) }, (_, i) => i + 1).map((day) => {
+            {Array.from(
+              { length: daysInMonth(viewMonth) },
+              (_, i) => i + 1,
+            ).map((day) => {
               const cellDate = new Date(
                 viewMonth.getFullYear(),
                 viewMonth.getMonth(),
-                day
+                day,
               );
               const unavailable = cellDate < today() || isClosed(cellDate);
-              const selected = selectedDate ? sameDay(selectedDate, cellDate) : false;
+              const selected = selectedDate
+                ? sameDay(selectedDate, cellDate)
+                : false;
               return (
                 <button
                   key={day}
@@ -1020,10 +930,10 @@ export default function App() {
                   aria-pressed={selected}
                   className={`h-10 w-10 mx-auto rounded-full text-xs font-medium transition-all ${
                     unavailable
-                      ? 'text-zinc-300 cursor-not-allowed'
+                      ? "text-zinc-300 cursor-not-allowed"
                       : selected
-                      ? 'bg-[#1a1412] text-[#e5be75] shadow-md cursor-pointer'
-                      : 'hover:bg-[#faf7f2] text-[#1a1412] cursor-pointer'
+                        ? "bg-[#1a1412] text-[#e5be75] shadow-md cursor-pointer"
+                        : "hover:bg-[#faf7f2] text-[#1a1412] cursor-pointer"
                   }`}
                 >
                   {day}
@@ -1107,7 +1017,9 @@ export default function App() {
 
           <div className="mt-8 pt-6 border-t border-[#e8dfd1]">
             <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-2">
-              {selectedDate ? `Pick a time for ${shortDate(selectedDate)}` : 'Pick a time'}
+              {selectedDate
+                ? `Pick a time for ${shortDate(selectedDate)}`
+                : "Pick a time"}
             </p>
             <p aria-live="polite" className="text-xs text-[#61554e] mb-4">
               {selectedService.name} • estimated total ${estimatedTotal} CAD
@@ -1123,31 +1035,21 @@ export default function App() {
               className="flex flex-col sm:flex-row items-center justify-between gap-4"
             >
               <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                {TIMES.map((time, i) => {
-                  const open = timeOpen(time);
-                  return (
-                    <motion.button
-                      key={time}
-                      type="button"
-                      disabled={!open}
-                      onClick={() => setSelectedTime(time)}
-                      aria-pressed={selectedTime === time}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: i * 0.03 }}
-                      whileTap={open ? { scale: 0.95 } : undefined}
-                      className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border sm:w-auto sm:px-5 sm:text-xs ${
-                        !open
-                          ? 'cursor-not-allowed border-[#f0e9dd] text-[#c9bdb0]'
-                          : selectedTime === time
-                          ? 'cursor-pointer bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
-                          : 'cursor-pointer border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
-                      }`}
-                    >
-                      {time}
-                    </motion.button>
-                  );
-                })}
+                {TIMES.map((time) => (
+                  <button
+                    key={time}
+                    type="button"
+                    onClick={() => setSelectedTime(time)}
+                    aria-pressed={selectedTime === time}
+                    className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border cursor-pointer sm:w-auto sm:px-5 sm:text-xs ${
+                      selectedTime === time
+                        ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
+                        : 'border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
+                    }`}
+                  >
+                    {time}
+                  </button>
+                ))}
               </div>
 
               {!bookingReady ? (
@@ -1245,7 +1147,7 @@ export default function App() {
                   <span>{faq.q}</span>
                   <ChevronDown
                     className={`w-4 h-4 text-[#9e7022] transition-transform ${
-                      isOpen ? 'rotate-180' : ''
+                      isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
@@ -1253,7 +1155,7 @@ export default function App() {
                   {isOpen && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
+                      animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.25 }}
                       className="overflow-hidden"
@@ -1276,7 +1178,9 @@ export default function App() {
           <p className="text-[11px] uppercase tracking-[0.22em] text-[#9e7022] font-semibold">
             {SALON_INFO.handle}
           </p>
-          <h2 className="text-4xl sm:text-5xl font-semibold mt-1">Style Lookbook</h2>
+          <h2 className="text-4xl sm:text-5xl font-semibold mt-1">
+            Style Lookbook
+          </h2>
           <p className="text-sm text-[#61554e] mt-2">
             Browse our Instagram highlights: For Him, Sew-In, and Braids.
           </p>
@@ -1288,8 +1192,8 @@ export default function App() {
                 onClick={() => setLookbookFilter(cat)}
                 className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   lookbookFilter === cat
-                    ? 'bg-[#1a1412] text-[#e5be75]'
-                    : 'bg-white border border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
+                    ? "bg-[#1a1412] text-[#e5be75]"
+                    : "bg-white border border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]"
                 }`}
               >
                 {cat}
@@ -1313,7 +1217,9 @@ export default function App() {
                 <span className="text-[10px] uppercase tracking-[0.2em] text-[#e5be75]">
                   {item.label}
                 </span>
-                <p className="font-display text-xl font-semibold mt-1">{item.caption}</p>
+                <p className="font-display text-xl font-semibold mt-1">
+                  {item.caption}
+                </p>
               </motion.div>
             ))}
           </AnimatePresence>
@@ -1321,7 +1227,10 @@ export default function App() {
       </section>
 
       {/* Footer / Contact */}
-      <footer id="contact" className="bg-[#1a1412] text-[#faf7f2] py-12 border-t border-[#d4a24c]/25">
+      <footer
+        id="contact"
+        className="bg-[#1a1412] text-[#faf7f2] py-12 border-t border-[#d4a24c]/25"
+      >
         <div className="max-w-6xl mx-auto px-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <h3 className="font-display text-2xl font-semibold text-[#e5be75]">
@@ -1352,7 +1261,9 @@ export default function App() {
       {/* Sticky booking bar */}
       <div
         className={`safe-area-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 transition-all duration-300 ${
-          bookingActionsInView ? 'translate-y-6 opacity-0' : 'translate-y-0 opacity-100'
+          bookingActionsInView
+            ? "translate-y-6 opacity-0"
+            : "translate-y-0 opacity-100"
         }`}
         aria-hidden={bookingActionsInView || undefined}
       >
@@ -1360,7 +1271,7 @@ export default function App() {
           role="region"
           aria-label="Quick booking"
           className={`mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-[28px] border border-[#d4a24c]/60 bg-[#1a1412] px-4 py-3 shadow-[0_14px_40px_rgba(26,20,18,0.4)] sm:rounded-full sm:px-6 sm:py-3.5 ${
-            bookingActionsInView ? 'pointer-events-none' : 'pointer-events-auto'
+            bookingActionsInView ? "pointer-events-none" : "pointer-events-auto"
           }`}
         >
           <div className="min-w-0">
@@ -1373,7 +1284,7 @@ export default function App() {
             >
               {bookingReady
                 ? `${shortDate(selectedDate)} • ${selectedTime}`
-                : 'Pick a date & time'}
+                : "Pick a date & time"}
             </p>
           </div>
 
@@ -1395,15 +1306,17 @@ export default function App() {
               <MessageSquare className="h-3.5 w-3.5" />
               Text to Book
               <span className="hidden min-[360px]:inline">
-                {' '}
+                {" "}
                 {shortDate(selectedDate)}
               </span>
             </a>
           ) : (
             <button
               type="button"
-              onClick={copyMessage}
-              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#d4a24c] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1a1412] transition-colors hover:bg-[#e5be75] sm:px-5 sm:text-xs"
+              onClick={() =>
+                document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#faf7f2]/20 bg-[#faf7f2]/10 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#faf7f2]/60 sm:px-5 sm:text-xs"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied' : 'Copy message'}
