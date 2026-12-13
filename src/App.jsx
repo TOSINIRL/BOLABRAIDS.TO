@@ -654,9 +654,8 @@ export default function App() {
               whileInView="visible"
               viewport={{ once: true, margin: '-40px' }}
               custom={idx * 0.5}
-              whileHover={{ y: -6, scale: 1.01 }}
-              transition={{ type: 'spring', stiffness: 240, damping: 22 }}
-              className="bg-white rounded-xl border border-[#e8dfd1] overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col"
+              whileHover={{ y: -6 }}
+              className="bg-white rounded-xl border border-[#e8dfd1] overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col"
             >
               <div
                 className={`h-36 bg-gradient-to-br ${service.accent} p-4 flex items-end justify-between text-white`}
