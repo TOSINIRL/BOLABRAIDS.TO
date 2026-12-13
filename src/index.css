@@ -18,6 +18,26 @@
   }
 }
 
+/* Keep the page and the sticky bars clear of the iPhone home bar.
+   The values are 0 on devices without a safe area. */
+.safe-area-bottom {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .safe-area-bottom {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+.safe-area-page {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }

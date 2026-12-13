@@ -67,8 +67,13 @@ const TIMES = ['10:00 AM', '1:00 PM', '4:00 PM'];
 const BOOKING_MONTHS_AHEAD = 6;
 
 // Closed days for a given month, keyed as "YYYY-MM".
+// The salon closes on Ontario holidays. Add a month here to close more days.
 const CLOSED_DAYS = {
   '2026-12': [1, 2, 3, 4, 5, 24, 25, 26],
+  '2027-01': [1], // New Year's Day
+  '2027-02': [15], // Family Day
+  '2027-03': [26], // Good Friday
+  '2027-05': [24], // Victoria Day
 };
 
 const today = () => {
@@ -151,9 +156,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] pb-28 text-[#1a1412]">
+    <div className="safe-area-page min-h-screen bg-[#faf7f2] text-[#1a1412]">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-[#1a1412] text-[#faf7f2] border-b border-[#d4a24c]/25 shadow-md">
+      <header className="safe-area-top sticky top-0 z-40 bg-[#1a1412] text-[#faf7f2] border-b border-[#d4a24c]/25 shadow-md">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           <a href="#home" className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full border border-[#d4a24c] bg-[#2a211d] flex items-center justify-center">
@@ -841,7 +846,7 @@ export default function App() {
       </footer>
 
       {/* Sticky booking bar */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-3 sm:pb-5">
+      <div className="safe-area-bottom pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3">
         <div
           role="region"
           aria-label="Quick booking"
