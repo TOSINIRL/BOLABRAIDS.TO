@@ -33,13 +33,71 @@ const fadeUp = {
   }),
 };
 
-const UNAVAILABLE_DAYS = [1, 2, 3, 4, 5, 24, 25, 26];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const TIMES = ['10:00 AM', '1:00 PM', '4:00 PM'];
+
+// How many months ahead a client can book.
+const BOOKING_MONTHS_AHEAD = 6;
+
+// Closed days for a given month, keyed as "YYYY-MM".
+const CLOSED_DAYS = {
+  '2026-12': [1, 2, 3, 4, 5, 24, 25, 26],
+};
+
+const today = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+const addMonths = (date, count) =>
+  new Date(date.getFullYear(), date.getMonth() + count, 1);
+const daysInMonth = (date) =>
+  new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+const monthKey = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+const isClosed = (date) =>
+  (CLOSED_DAYS[monthKey(date)] || []).includes(date.getDate());
+const sameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+const longDate = (date) =>
+  `${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+const shortDate = (date) => `${MONTH_SHORT[date.getMonth()]} ${date.getDate()}`;
 
 export default function App() {
   const [selectedService, setSelectedService] = useState(SERVICES[0]);
   const [selectedAddOns, setSelectedAddOns] = useState([]);
-  const [selectedDay, setSelectedDay] = useState(13);
-  const [selectedTime, setSelectedTime] = useState('1:00 PM');
+  const [viewMonth, setViewMonth] = useState(() => startOfMonth(today()));
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedTime, setSelectedTime] = useState(null);
   const [openFaq, setOpenFaq] = useState(0);
   const [lookbookFilter, setLookbookFilter] = useState('All');
 
@@ -61,9 +119,31 @@ export default function App() {
       ? LOOKBOOK_ITEMS
       : LOOKBOOK_ITEMS.filter((item) => item.category === lookbookFilter);
 
+  const bookingReady = Boolean(selectedDate && selectedTime);
+  const bookingWhen = selectedDate
+    ? `${longDate(selectedDate)}${selectedTime ? ` at ${selectedTime}` : ''}`
+    : 'a date of my choice';
   const smsText = encodeURIComponent(
-    `Hi BOLA Braiding! I'd like to book ${selectedService.name} on Dec ${selectedDay}, 2026 at ${selectedTime}. Estimated total: $${estimatedTotal} CAD.`
+    `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}. Estimated total: $${estimatedTotal} CAD.`
   );
+  const bookingHref = `${SALON_INFO.smsHref}?&body=${smsText}`;
+
+  const currentMonth = startOfMonth(today());
+  const lastMonth = addMonths(currentMonth, BOOKING_MONTHS_AHEAD);
+  const canGoBack = viewMonth > currentMonth;
+  const canGoForward = viewMonth < lastMonth;
+
+  const moveMonth = (step) => {
+    setViewMonth((shown) => {
+      const next = addMonths(shown, step);
+      if (next < currentMonth || next > lastMonth) return shown;
+      return next;
+    });
+  };
+
+  const pickDate = (date) => {
+    setSelectedDate(date);
+  };
 
   const handleSelectService = (service) => {
     setSelectedService(service);
@@ -71,7 +151,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf7f2] text-[#1a1412]">
+    <div className="min-h-screen bg-[#faf7f2] pb-28 text-[#1a1412]">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-[#1a1412] text-[#faf7f2] border-b border-[#d4a24c]/25 shadow-md">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
@@ -514,11 +594,33 @@ export default function App() {
 
         <div className="bg-white rounded-3xl border border-[#e8dfd1] p-6 sm:p-10 shadow-sm">
           <div className="flex items-center justify-between mb-6">
-            <button className="p-2 rounded-full hover:bg-[#faf7f2] text-[#7a581c]">
+            <button
+              type="button"
+              onClick={() => moveMonth(-1)}
+              disabled={!canGoBack}
+              aria-label="Previous month"
+              className={`p-2 rounded-full text-[#7a581c] transition-colors ${
+                canGoBack
+                  ? 'hover:bg-[#faf7f2] cursor-pointer'
+                  : 'opacity-30 cursor-not-allowed'
+              }`}
+            >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <h3 className="text-2xl font-semibold">December 2026</h3>
-            <button className="p-2 rounded-full hover:bg-[#faf7f2] text-[#7a581c]">
+            <h3 className="text-2xl font-semibold" aria-live="polite">
+              {MONTH_NAMES[viewMonth.getMonth()]} {viewMonth.getFullYear()}
+            </h3>
+            <button
+              type="button"
+              onClick={() => moveMonth(1)}
+              disabled={!canGoForward}
+              aria-label="Next month"
+              className={`p-2 rounded-full text-[#7a581c] transition-colors ${
+                canGoForward
+                  ? 'hover:bg-[#faf7f2] cursor-pointer'
+                  : 'opacity-30 cursor-not-allowed'
+              }`}
+            >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -532,16 +634,28 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-7 gap-2 text-center">
-            <span />
-            <span />
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
-              const unavailable = UNAVAILABLE_DAYS.includes(day);
-              const selected = selectedDay === day;
+            {Array.from(
+              { length: new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay() },
+              (_, i) => (
+                <span key={`blank-${i}`} />
+              )
+            )}
+            {Array.from({ length: daysInMonth(viewMonth) }, (_, i) => i + 1).map((day) => {
+              const cellDate = new Date(
+                viewMonth.getFullYear(),
+                viewMonth.getMonth(),
+                day
+              );
+              const unavailable = cellDate < today() || isClosed(cellDate);
+              const selected = selectedDate ? sameDay(selectedDate, cellDate) : false;
               return (
                 <button
                   key={day}
+                  type="button"
                   disabled={unavailable}
-                  onClick={() => setSelectedDay(day)}
+                  onClick={() => pickDate(cellDate)}
+                  aria-label={longDate(cellDate)}
+                  aria-pressed={selected}
                   className={`h-10 w-10 mx-auto rounded-full text-xs font-medium transition-all ${
                     unavailable
                       ? 'text-zinc-300 cursor-not-allowed'
@@ -556,30 +670,44 @@ export default function App() {
             })}
           </div>
 
-          <div className="mt-8 pt-6 border-t border-[#e8dfd1] flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {['10:00 AM', '1:00 PM', '4:00 PM'].map((time) => (
-                <button
-                  key={time}
-                  onClick={() => setSelectedTime(time)}
-                  className={`px-4 py-2 rounded-full text-xs font-medium border cursor-pointer ${
-                    selectedTime === time
-                      ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
-                      : 'border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
-                  }`}
-                >
-                  {time}
-                </button>
-              ))}
-            </div>
+          <div className="mt-8 pt-6 border-t border-[#e8dfd1]">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-3">
+              {selectedDate ? `Pick a time for ${shortDate(selectedDate)}` : 'Pick a time'}
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {TIMES.map((time) => (
+                  <button
+                    key={time}
+                    type="button"
+                    onClick={() => setSelectedTime(time)}
+                    aria-pressed={selectedTime === time}
+                    className={`px-4 py-2 rounded-full text-xs font-medium border cursor-pointer ${
+                      selectedTime === time
+                        ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
+                        : 'border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
+                    }`}
+                  >
+                    {time}
+                  </button>
+                ))}
+              </div>
 
-            <a
-              href={`${SALON_INFO.smsHref}?&body=${smsText}`}
-              className="px-6 py-3 rounded-full bg-[#d4a24c] text-[#1a1412] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 hover:bg-[#e5be75] transition-colors"
-            >
-              <MessageSquare className="w-4 h-4" />
-              Text to Book Dec {selectedDay}
-            </a>
+              {bookingReady ? (
+                <a
+                  href={bookingHref}
+                  className="px-6 py-3 rounded-full bg-[#d4a24c] text-[#1a1412] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 hover:bg-[#e5be75] transition-colors"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Text to Book {shortDate(selectedDate)}
+                </a>
+              ) : (
+                <span className="px-6 py-3 rounded-full bg-[#efe6d8] text-[#7a581c]/80 text-xs font-semibold uppercase tracking-wider flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4" />
+                  Pick a date &amp; time
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -711,6 +839,49 @@ export default function App() {
           </a>
         </div>
       </footer>
+
+      {/* Sticky booking bar */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-3 sm:pb-5">
+        <div
+          role="region"
+          aria-label="Quick booking"
+          className="pointer-events-auto mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-[28px] border border-[#d4a24c]/60 bg-[#1a1412] px-4 py-3 shadow-[0_14px_40px_rgba(26,20,18,0.4)] sm:rounded-full sm:px-6 sm:py-3.5"
+        >
+          <div className="min-w-0">
+            <p className="font-display text-base font-semibold leading-tight text-[#faf7f2] sm:text-xl">
+              {SALON_INFO.name}
+            </p>
+            <p
+              role="status"
+              className="truncate text-[10px] leading-tight text-[#faf7f2]/70 sm:text-xs"
+            >
+              {bookingReady
+                ? `${selectedService.name} • ${shortDate(selectedDate)} • ${selectedTime}`
+                : 'Fill in your details & style to unlock'}
+            </p>
+          </div>
+
+          {bookingReady ? (
+            <a
+              href={bookingHref}
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#d4a24c] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1a1412] transition-colors hover:bg-[#e5be75] sm:px-5 sm:text-xs"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Text to Book {shortDate(selectedDate)}
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#faf7f2]/20 bg-[#faf7f2]/10 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#faf7f2]/60 sm:px-5 sm:text-xs"
+            >
+              Complete Form Above
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
