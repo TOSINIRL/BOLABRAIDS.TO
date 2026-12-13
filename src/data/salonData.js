@@ -154,11 +154,12 @@ export const LENGTH_GUIDE = [
   },
 ];
 
+// minutes is the extra chair time the add-on needs.
 export const ADD_ONS = [
-  { id: 'wash', label: 'Wash & Blow-Dry (+$25)', price: 25 },
-  { id: 'hair', label: 'Braiding Hair Included (+$30)', price: 30 },
-  { id: 'boho', label: 'Boho Curls (+$35)', price: 35 },
-  { id: 'beads', label: 'Beads & Cuffs (+$15)', price: 15 },
+  { id: 'wash', label: 'Wash & Blow-Dry (+$25)', price: 25, minutes: 45 },
+  { id: 'hair', label: 'Braiding Hair Included (+$30)', price: 30, minutes: 15 },
+  { id: 'boho', label: 'Boho Curls (+$35)', price: 35, minutes: 30 },
+  { id: 'beads', label: 'Beads & Cuffs (+$15)', price: 15, minutes: 15 },
 ];
 
 export const FAQS = [

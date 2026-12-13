@@ -13,6 +13,9 @@ import {
   Scissors,
   MessageSquare,
   Sparkles,
+  Copy,
+  CalendarPlus,
+  Download,
 } from 'lucide-react';
 import {
   SALON_INFO,
@@ -107,6 +110,100 @@ const sameDay = (a, b) =>
 const longDate = (date) =>
   `${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 const shortDate = (date) => `${MONTH_SHORT[date.getMonth()]} ${date.getDate()}`;
+const isoDate = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate()
+  ).padStart(2, '0')}`;
+
+// The salon closes at 8:00 PM. Change this if the last chair ends later.
+const CLOSING_MINUTES = 20 * 60;
+// A same-day time needs at least this much notice.
+const SAME_DAY_NOTICE_MINUTES = 30;
+
+const timeToMinutes = (label) => {
+  const parts = label.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!parts) return 0;
+  const hour = Number(parts[1]) % 12 + (parts[3].toUpperCase() === 'PM' ? 12 : 0);
+  return hour * 60 + Number(parts[2]);
+};
+
+// Chair time from the service label, e.g. "4 - 6 hrs" gives 360 minutes.
+const serviceMinutes = (service) => {
+  const hours = (service.time.match(/[\d.]+/g) || ['3']).map(Number);
+  return Math.max(...hours) * 60;
+};
+
+const nowMinutes = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
+// The salon keeps Toronto time. This gives the offset of Toronto for a UTC moment.
+const TORONTO_ZONE = 'America/Toronto';
+const torontoOffset = (utcMs) => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO_ZONE,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+    .formatToParts(new Date(utcMs))
+    .reduce((acc, part) => ({ ...acc, [part.type]: part.value }), {});
+  return (
+    Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour) % 24,
+      Number(parts.minute),
+      Number(parts.second)
+    ) - utcMs
+  );
+};
+
+// Turn a Toronto wall-clock time into a UTC moment.
+const torontoToUtc = (year, monthIndex, day, hour, minute) => {
+  const guess = Date.UTC(year, monthIndex, day, hour, minute);
+  return guess - torontoOffset(guess);
+};
+
+// Calendar files want 20261213T183000Z.
+const icsStamp = (ms) =>
+  new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+// The name and phone are kept on this device, so a client types them once.
+const savedClient = (() => {
+  try {
+    return JSON.parse(window.localStorage.getItem('bolaClient')) || {};
+  } catch {
+    return {};
+  }
+})();
+
+// The page keeps the chosen style, date and time in the web address.
+const linkParams = (() => {
+  try {
+    return new URLSearchParams(window.location.search);
+  } catch {
+    return new URLSearchParams();
+  }
+})();
+const linkDate = (() => {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(linkParams.get('date') || '');
+  if (!parts) return null;
+  const date = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+  return date < today() || isClosed(date) ? null : date;
+})();
+const linkService =
+  SERVICES.find((service) => service.id === linkParams.get('style')) || SERVICES[0];
+const linkAddOns = (linkParams.get('addons') || '')
+  .split(',')
+  .filter((id) => ADD_ONS.some((addon) => addon.id === id));
+const linkTime = TIMES.includes(linkParams.get('time')) ? linkParams.get('time') : null;
 
 // The price rolls to its new value when a service or add-on changes.
 function AnimatedAmount({ value }) {
@@ -136,11 +233,25 @@ function AnimatedAmount({ value }) {
 }
 
 export default function App() {
-  const [selectedService, setSelectedService] = useState(SERVICES[0]);
-  const [selectedAddOns, setSelectedAddOns] = useState([]);
-  const [viewMonth, setViewMonth] = useState(() => startOfMonth(today()));
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedTime, setSelectedTime] = useState(null);
+  const [selectedService, setSelectedService] = useState(linkService);
+  const [selectedAddOns, setSelectedAddOns] = useState(linkAddOns);
+  const [viewMonth, setViewMonth] = useState(() => startOfMonth(linkDate || today()));
+  const [selectedDate, setSelectedDate] = useState(linkDate);
+  const [selectedTime, setSelectedTime] = useState(linkTime);
+  const [clientName, setClientName] = useState(savedClient.name || '');
+  const [clientPhone, setClientPhone] = useState(savedClient.phone || '');
+  const [clientNote, setClientNote] = useState('');
+  const [touched, setTouched] = useState({ name: false, phone: false });
+  const [copied, setCopied] = useState(false);
+  // A desktop browser usually cannot open an SMS app.
+  const [canSendSms] = useState(() => {
+    if (typeof navigator === 'undefined') return true;
+    const agent = navigator.userAgent;
+    return (
+      /Android|iPhone|iPad|iPod|Mobile/i.test(agent) ||
+      (/Macintosh/i.test(agent) && navigator.maxTouchPoints > 1)
+    );
+  });
   const [openFaq, setOpenFaq] = useState(0);
   const [lookbookFilter, setLookbookFilter] = useState('All');
   const [bookingActionsInView, setBookingActionsInView] = useState(false);
@@ -178,27 +289,157 @@ export default function App() {
 
   const estimatedTotal = selectedService.basePrice + addOnTotal;
 
+  const addOnMinutes = chosenAddOns.reduce((sum, addon) => sum + (addon.minutes || 0), 0);
+  const chairMinutes = serviceMinutes(selectedService) + addOnMinutes;
+
+  // A time is open when the style ends before we close and it has not passed.
+  const timeFits = (time) => timeToMinutes(time) + chairMinutes <= CLOSING_MINUTES;
+  const timePassed = (time) =>
+    Boolean(selectedDate) &&
+    sameDay(selectedDate, today()) &&
+    timeToMinutes(time) <= nowMinutes() + SAME_DAY_NOTICE_MINUTES;
+  const timeOpen = (time) => timeFits(time) && !timePassed(time);
+  const anyTimeClosed = TIMES.some((time) => !timeOpen(time));
+
   const filteredLookbook =
     lookbookFilter === 'All'
       ? LOOKBOOK_ITEMS
       : LOOKBOOK_ITEMS.filter((item) => item.category === lookbookFilter);
 
-  const bookingReady = Boolean(selectedDate && selectedTime);
+  const phoneDigits = clientPhone.replace(/\D/g, '');
+  const nameOk = clientName.trim().length >= 2;
+  const phoneOk = phoneDigits.length >= 10;
+  const detailsReady = nameOk && phoneOk;
+
+  const bookingReady = Boolean(selectedDate && selectedTime && detailsReady);
   const bookingWhen = selectedDate
     ? `${longDate(selectedDate)}${selectedTime ? ` at ${selectedTime}` : ''}`
     : 'a date of my choice';
   // The add-on labels carry their price, e.g. "Wash & Blow-Dry (+$25)".
   const addOnNames = chosenAddOns.map((addon) => addon.label.replace(/\s*\(\+\$\d+\)$/, ''));
-  const smsText = encodeURIComponent(
-    [
-      `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}.`,
-      addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
-      `Estimated total: $${estimatedTotal} CAD.`,
-    ]
-      .filter(Boolean)
-      .join(' ')
-  );
-  const bookingHref = `${SALON_INFO.smsHref}?body=${smsText}`;
+  const smsMessage = [
+    `Hi BOLA Braiding! I'd like to book ${selectedService.name} on ${bookingWhen}.`,
+    addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
+    `Estimated total: $${estimatedTotal} CAD.`,
+    detailsReady ? `My name is ${clientName.trim()}, my number is ${clientPhone.trim()}.` : '',
+    clientNote.trim() ? `Note: ${clientNote.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const bookingHref = `${SALON_INFO.smsHref}?body=${encodeURIComponent(smsMessage)}`;
+
+  // The client can put the appointment in their own calendar.
+  const startMs =
+    selectedDate && selectedTime
+      ? (() => {
+          const minutes = timeToMinutes(selectedTime);
+          return torontoToUtc(
+            selectedDate.getFullYear(),
+            selectedDate.getMonth(),
+            selectedDate.getDate(),
+            Math.floor(minutes / 60),
+            minutes % 60
+          );
+        })()
+      : null;
+  const endMs = startMs === null ? null : startMs + chairMinutes * 60000;
+  const eventTitle = `BOLA Braiding: ${selectedService.name}`;
+  const eventDetails = [
+    `Estimated total $${estimatedTotal} CAD.`,
+    addOnNames.length ? `Add-ons: ${addOnNames.join(', ')}.` : '',
+    `Call or text ${SALON_INFO.phone} to change this time.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const googleCalendarHref =
+    startMs === null
+      ? ''
+      : `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+          eventTitle
+        )}&dates=${icsStamp(startMs)}/${icsStamp(endMs)}&details=${encodeURIComponent(
+          eventDetails
+        )}&location=${encodeURIComponent(SALON_INFO.fullAddress)}`;
+
+  const saveCalendar = () => {
+    if (startMs === null) return;
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//BOLA Braiding//Booking//EN',
+      'BEGIN:VEVENT',
+      `UID:${startMs}-bola@bolabraids.to`,
+      `DTSTAMP:${icsStamp(Date.now())}`,
+      `DTSTART:${icsStamp(startMs)}`,
+      `DTEND:${icsStamp(endMs)}`,
+      `SUMMARY:${eventTitle}`,
+      `LOCATION:${SALON_INFO.fullAddress}`,
+      `DESCRIPTION:${eventDetails.replace(/\\n/g, ' ')}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ];
+    try {
+      const blob = new Blob([lines.join('\r\n')], {
+        type: 'text/calendar;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'bola-braiding.ics';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      // Some browsers block the download. The Google link still works.
+    }
+  };
+
+  // Remember the client details on this device only.
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'bolaClient',
+        JSON.stringify({ name: clientName, phone: clientPhone })
+      );
+    } catch {
+      // Private mode can block this.
+    }
+  }, [clientName, clientPhone]);
+
+  // Desktop visitors copy the message and send it to the salon themselves.
+  const copyMessage = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('No clipboard');
+      await navigator.clipboard.writeText(smsMessage);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      window.prompt(`Copy this message and text it to ${SALON_INFO.phone}`, smsMessage);
+    }
+  };
+
+  // Drop a chosen time when a new style or add-on no longer fits the day.
+  useEffect(() => {
+    if (selectedTime && !timeOpen(selectedTime)) setSelectedTime(null);
+  }, [selectedService, selectedAddOns, selectedDate]);
+
+  // Keep the web address in step with the choices.
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams();
+      params.set('style', selectedService.id);
+      if (selectedAddOns.length) params.set('addons', selectedAddOns.join(','));
+      if (selectedDate) params.set('date', isoDate(selectedDate));
+      if (selectedTime) params.set('time', selectedTime);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?${params.toString()}${window.location.hash}`
+      );
+    } catch {
+      // Old browsers can skip this.
+    }
+  }, [selectedService, selectedAddOns, selectedDate, selectedTime]);
 
   const currentMonth = startOfMonth(today());
   const lastMonth = addMonths(currentMonth, BOOKING_MONTHS_AHEAD);
@@ -652,7 +893,10 @@ export default function App() {
                 <p className="text-[10px] leading-tight uppercase tracking-wider text-white/70">
                   Est. Total
                 </p>
-                <p className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap">
+                <p
+                  aria-live="polite"
+                  className="text-xl sm:text-2xl font-semibold mt-1 text-[#e5be75] whitespace-nowrap"
+                >
                   $<AnimatedAmount value={estimatedTotal} />{' '}
                   <span className="align-top text-[10px] sm:text-xs">CAD</span>
                 </p>
@@ -662,6 +906,11 @@ export default function App() {
                   Chair Time
                 </p>
                 <p className="text-xl sm:text-2xl font-semibold mt-1">{selectedService.time}</p>
+                {addOnMinutes > 0 && (
+                  <p className="mt-1 text-[10px] leading-tight text-[#e5be75]/80">
+                    + {addOnMinutes} min for add-ons
+                  </p>
+                )}
               </div>
             </div>
 
@@ -692,9 +941,10 @@ export default function App() {
       <section id="booking" className="max-w-4xl mx-auto px-5 py-16">
         <div className="text-center mb-10">
           <h2 className="text-4xl sm:text-5xl font-semibold">Book Your Chair</h2>
-          <p className="text-sm text-[#61554e] mt-2">
-            Walk-ins welcome, or pick a date below to text {SALON_INFO.phone}
-          </p>
+                      <p className="text-sm text-[#61554e] mt-2">
+              Walk-ins welcome. Pick a date and time, add your name and phone, then send the
+              text. We reply to confirm your time.
+            </p>
         </div>
 
         <div className="bg-white rounded-3xl border border-[#e8dfd1] p-6 sm:p-10 shadow-sm">
@@ -789,39 +1039,124 @@ export default function App() {
           </p>
 
           <div className="mt-8 pt-6 border-t border-[#e8dfd1]">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-3">
+              Your Details
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[11px] text-[#61554e]">
+                  Name <span className="text-[#9e7022]">*</span>
+                </span>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(event) => setClientName(event.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                  autoComplete="name"
+                  placeholder="Your full name"
+                  aria-invalid={touched.name && !nameOk}
+                  className={`w-full rounded-xl border bg-[#faf7f2] px-4 py-2.5 text-sm text-[#1a1412] outline-none transition-colors placeholder:text-[#a89c92] focus:border-[#9e7022] ${
+                    touched.name && !nameOk ? 'border-red-400' : 'border-[#e3d7c3]'
+                  }`}
+                />
+                {touched.name && !nameOk && (
+                  <span className="mt-1 block text-[11px] text-red-600">
+                    Please enter your name.
+                  </span>
+                )}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] text-[#61554e]">
+                  Phone <span className="text-[#9e7022]">*</span>
+                </span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={clientPhone}
+                  onChange={(event) => setClientPhone(event.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
+                  autoComplete="tel"
+                  placeholder="647-000-0000"
+                  aria-invalid={touched.phone && !phoneOk}
+                  className={`w-full rounded-xl border bg-[#faf7f2] px-4 py-2.5 text-sm text-[#1a1412] outline-none transition-colors placeholder:text-[#a89c92] focus:border-[#9e7022] ${
+                    touched.phone && !phoneOk ? 'border-red-400' : 'border-[#e3d7c3]'
+                  }`}
+                />
+                {touched.phone && !phoneOk && (
+                  <span className="mt-1 block text-[11px] text-red-600">
+                    Please enter a phone number with 10 digits.
+                  </span>
+                )}
+              </label>
+            </div>
+            <label className="mt-3 block">
+              <span className="mb-1 block text-[11px] text-[#61554e]">
+                Anything we should know? (optional)
+              </span>
+              <input
+                type="text"
+                value={clientNote}
+                onChange={(event) => setClientNote(event.target.value)}
+                placeholder="Length, colour, a new client..."
+                className="w-full rounded-xl border border-[#e3d7c3] bg-[#faf7f2] px-4 py-2.5 text-sm text-[#1a1412] outline-none transition-colors placeholder:text-[#a89c92] focus:border-[#9e7022]"
+              />
+            </label>
+            <p className="mt-2 text-[11px] leading-snug text-[#61554e]">
+              We keep your name and phone on this device to fill the form faster next time.
+            </p>
+          </div>
+
+          <div className="mt-8 pt-6 border-t border-[#e8dfd1]">
             <p className="text-[11px] uppercase tracking-[0.2em] text-[#9e7022] font-semibold mb-2">
               {selectedDate ? `Pick a time for ${shortDate(selectedDate)}` : 'Pick a time'}
             </p>
-            <p className="text-xs text-[#61554e] mb-4">
+            <p aria-live="polite" className="text-xs text-[#61554e] mb-4">
               {selectedService.name} • estimated total ${estimatedTotal} CAD
             </p>
+            {anyTimeClosed && (
+              <p className="-mt-2 mb-4 text-[11px] leading-snug text-[#61554e]">
+                Grey times are too late for this style or have already passed today. We close
+                at 8:00 PM.
+              </p>
+            )}
             <div
               ref={bookingActionsRef}
               className="flex flex-col sm:flex-row items-center justify-between gap-4"
             >
               <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                {TIMES.map((time, i) => (
-                  <motion.button
-                    key={time}
-                    type="button"
-                    onClick={() => setSelectedTime(time)}
-                    aria-pressed={selectedTime === time}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: i * 0.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border cursor-pointer sm:w-auto sm:px-5 sm:text-xs ${
-                      selectedTime === time
-                        ? 'bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
-                        : 'border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
-                    }`}
-                  >
-                    {time}
-                  </motion.button>
-                ))}
+                {TIMES.map((time, i) => {
+                  const open = timeOpen(time);
+                  return (
+                    <motion.button
+                      key={time}
+                      type="button"
+                      disabled={!open}
+                      onClick={() => setSelectedTime(time)}
+                      aria-pressed={selectedTime === time}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: i * 0.03 }}
+                      whileTap={open ? { scale: 0.95 } : undefined}
+                      className={`min-h-[40px] w-full whitespace-nowrap px-1.5 py-2.5 rounded-full text-[11px] font-medium border sm:w-auto sm:px-5 sm:text-xs ${
+                        !open
+                          ? 'cursor-not-allowed border-[#f0e9dd] text-[#c9bdb0]'
+                          : selectedTime === time
+                          ? 'cursor-pointer bg-[#1a1412] text-[#e5be75] border-[#1a1412]'
+                          : 'cursor-pointer border-[#e3d7c3] text-[#4a3f39] hover:border-[#9e7022]'
+                      }`}
+                    >
+                      {time}
+                    </motion.button>
+                  );
+                })}
               </div>
 
-              {bookingReady ? (
+              {!bookingReady ? (
+                <span className="px-6 py-3 rounded-full bg-[#efe6d8] text-[#7a581c]/80 text-xs font-semibold uppercase tracking-wider flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4" />
+                  {!selectedDate || !selectedTime ? 'Pick a date & time' : 'Add your name & phone'}
+                </span>
+              ) : canSendSms ? (
                 <a
                   href={bookingHref}
                   className="px-6 py-3 rounded-full bg-[#d4a24c] text-[#1a1412] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 hover:bg-[#e5be75] transition-colors"
@@ -830,12 +1165,59 @@ export default function App() {
                   Text to Book {shortDate(selectedDate)}
                 </a>
               ) : (
-                <span className="px-6 py-3 rounded-full bg-[#efe6d8] text-[#7a581c]/80 text-xs font-semibold uppercase tracking-wider flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4" />
-                  Pick a date &amp; time
-                </span>
+                <div className="w-full sm:w-auto flex flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={copyMessage}
+                    className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#d4a24c] text-[#1a1412] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-[#e5be75] transition-colors cursor-pointer"
+                  >
+                    {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    {copied ? 'Message copied' : 'Copy booking message'}
+                  </button>
+                  <p className="whitespace-nowrap text-[11px] text-[#61554e]">
+                    Then text it to{' '}
+                    <a
+                      href={SALON_INFO.phoneHref}
+                      className="font-semibold text-[#7a581c] underline"
+                    >
+                      {SALON_INFO.phone}
+                    </a>
+                  </p>
+                </div>
               )}
             </div>
+
+            <p className="mt-4 text-[11px] leading-snug text-[#61554e]">
+              Please give 24 hours notice to cancel. Long styles may need a deposit.
+            </p>
+
+            {selectedDate && selectedTime && (
+              <div className="mt-4 flex flex-col gap-2 rounded-2xl bg-[#faf7f2] px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#7a581c]">
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Save the time
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={saveCalendar}
+                  className="flex items-center gap-1.5 rounded-full border border-[#9e7022]/50 px-3 py-1.5 text-[11px] font-medium text-[#7a581c] transition-colors hover:bg-[#efe6d8] cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Apple or Outlook
+                </button>
+                <a
+                  href={googleCalendarHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 rounded-full border border-[#9e7022]/50 px-3 py-1.5 text-[11px] font-medium text-[#7a581c] transition-colors hover:bg-[#efe6d8]"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Google Calendar
+                </a>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -996,7 +1378,17 @@ export default function App() {
             </p>
           </div>
 
-          {bookingReady ? (
+          {!bookingReady ? (
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#faf7f2]/20 bg-[#faf7f2]/10 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#faf7f2]/60 sm:px-5 sm:text-xs"
+            >
+              Pick a time
+            </button>
+          ) : canSendSms ? (
             <a
               href={bookingHref}
               className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#d4a24c] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1a1412] transition-colors hover:bg-[#e5be75] sm:px-5 sm:text-xs"
@@ -1011,12 +1403,11 @@ export default function App() {
           ) : (
             <button
               type="button"
-              onClick={() =>
-                document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' })
-              }
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#faf7f2]/20 bg-[#faf7f2]/10 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#faf7f2]/60 sm:px-5 sm:text-xs"
+              onClick={copyMessage}
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#d4a24c] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1a1412] transition-colors hover:bg-[#e5be75] sm:px-5 sm:text-xs"
             >
-              Complete Form
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? 'Copied' : 'Copy message'}
             </button>
           )}
         </div>
