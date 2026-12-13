@@ -8,8 +8,8 @@
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #faf5f0;
-    color: #271a1e;
+    background-color: #faf7f2;
+    color: #1a1412;
     overflow-x: hidden;
   }
 
@@ -18,17 +18,16 @@
   }
 }
 
-/* Custom subtle scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #faf5f0;
+  background: #faf7f2;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d6c5bc;
+  background: #d6cbb8;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #7c2d48;
+  background: #b8862d;
 }
