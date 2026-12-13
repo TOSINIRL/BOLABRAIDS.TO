@@ -8,18 +8,10 @@
     "build": "vite build",
     "preview": "vite preview"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/TOSINIRL/BOLABRAIDS.TO.git"
-  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
-  "bugs": {
-    "url": "https://github.com/TOSINIRL/BOLABRAIDS.TO/issues"
-  },
-  "homepage": "https://github.com/TOSINIRL/BOLABRAIDS.TO#readme",
   "dependencies": {
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.91.0",
